@@ -3,7 +3,9 @@
 //!
 //! [`csv_table`] is the filter, on a document already read; the program
 //! `csv-table` is a pandoc JSON filter that calls it. It reads no file, runs
-//! no program and does not call pandoc.
+//! no program and does not call pandoc. [`csv_table_with`] is the same for a
+//! program that shows the warnings itself, and [`read_csv`] reads a CSV file
+//! as pandoc's own reader does.
 
 mod csv;
 mod number;
@@ -16,6 +18,7 @@ use panir::{
     Pandoc, Row, Table, TableBody, TableHead,
 };
 
+pub use csv::Delimiter;
 use options::{Aligns, NAME, Options};
 
 /// How many empty cells uneven rows may be filled with.
@@ -24,24 +27,40 @@ const MOST_FILLED: usize = 1_000_000;
 /// The filter: each `csv-table` of the document made a table. What can't be
 /// is left as it was, with a warning on standard error.
 pub fn csv_table(doc: &mut Pandoc) -> Result<(), FilterError> {
+    csv_table_with(doc, &mut |message| {
+        eprintln!("[{NAME}] warning: {message}");
+    })
+}
+
+/// [`csv_table`], each warning given to `warn`.
+pub fn csv_table_with(doc: &mut Pandoc, warn: &mut dyn FnMut(&str)) -> Result<(), FilterError> {
     let (defaults, faults) = options::defaults(&doc.meta);
     for fault in faults {
         warn(&fault);
     }
-    panir::apply(doc, &mut CsvTables { defaults, seen: 0 }, None)
+    let mut filter = CsvTables {
+        defaults,
+        seen: 0,
+        warn,
+    };
+    panir::apply(doc, &mut filter, None)
 }
 
-fn warn(message: &str) {
-    eprintln!("[{NAME}] warning: {message}");
+/// A file's text as the table that pandoc's reader makes of it, a CSV file's
+/// with the delimiter `Char(',')` and a TSV file's with `Tab`: the first row is
+/// the head, and nothing is aligned.
+pub fn read_csv(text: &str, delimiter: Delimiter) -> Result<Table, String> {
+    from_rows(csv::read(text, delimiter)?, &mut vec![])
 }
 
-struct CsvTables {
+struct CsvTables<'a> {
     defaults: BTreeMap<&'static str, String>,
     /// How many `csv-table`s there were.
     seen: usize,
+    warn: &'a mut dyn FnMut(&str),
 }
 
-impl Filter for CsvTables {
+impl Filter for CsvTables<'_> {
     /// (a div before the code block in it)
     fn order(&self) -> Order {
         Order::Topdown
@@ -65,19 +84,19 @@ impl Filter for CsvTables {
         let mut warnings = Vec::new();
         let made = self.table(block, &mut warnings);
         for warning in &warnings {
-            warn(&format!("{which}: {warning}"));
+            (self.warn)(&format!("{which}: {warning}"));
         }
         match made {
             Ok(table) => Some(vec![table.into()]),
             Err(fault) => {
-                warn(&format!("{which}: left as it is: {fault}"));
+                (self.warn)(&format!("{which}: left as it is: {fault}"));
                 None
             }
         }
     }
 }
 
-impl CsvTables {
+impl CsvTables<'_> {
     fn table(&self, block: &Block, warnings: &mut Vec<String>) -> Result<Table, String> {
         let (mut attr, data, caption) = match block {
             Block::Div(div) => {
@@ -322,4 +341,35 @@ fn is_numeric(rows: &[Row], column: usize) -> bool {
         any = true;
     }
     any
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn as_a_library() {
+        let table = read_csv("a,b\n1,\"2,3\"\n", Delimiter::Char(',')).unwrap();
+        assert_eq!(table.col_specs, vec![ColSpec::default(); 2]);
+        assert_eq!(table.head.rows.len(), 1);
+        assert_eq!(
+            panir::stringify(&table.bodies[0].body[0].cells[1].content),
+            "2,3"
+        );
+        assert!(read_csv("", Delimiter::Tab).is_err());
+
+        let code = panir::CodeBlock {
+            attr: Attr::new("t", &[NAME], &[("aligns", "what")]),
+            text: "a".into(),
+        };
+        let mut doc = Pandoc::default();
+        doc.blocks = vec![code.into()];
+        let mut said = vec![];
+        csv_table_with(&mut doc, &mut |m| said.push(m.to_string())).unwrap();
+        assert_eq!(said.len(), 1);
+        assert!(
+            said[0].starts_with("table 1 (#t): left as it is: "),
+            "{said:?}"
+        );
+    }
 }
