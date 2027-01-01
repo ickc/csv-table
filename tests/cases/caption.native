@@ -1,0 +1,179 @@
+[ Table
+    ( "tbl:chi" , [] , [] )
+    (Caption
+       Nothing
+       [ Plain
+           [ Str "The"
+           , Space
+           , Math InlineMath "\\chi"
+           , Space
+           , Emph [ Str "statistics" ]
+           , Str "."
+           ]
+       ])
+    [ ( AlignDefault , ColWidthDefault )
+    , ( AlignRight , ColWidthDefault )
+    ]
+    (TableHead
+       ( "" , [] , [] )
+       [ Row
+           ( "" , [] , [] )
+           [ Cell
+               ( "" , [] , [] )
+               AlignDefault
+               (RowSpan 1)
+               (ColSpan 1)
+               [ Plain [ Str "name" ] ]
+           , Cell
+               ( "" , [] , [] )
+               AlignDefault
+               (RowSpan 1)
+               (ColSpan 1)
+               [ Plain [ Str "chi" ] ]
+           ]
+       ])
+    [ TableBody
+        ( "" , [] , [] )
+        (RowHeadColumns 1)
+        []
+        [ Row
+            ( "" , [] , [] )
+            [ Cell
+                ( "" , [] , [] )
+                AlignDefault
+                (RowSpan 1)
+                (ColSpan 1)
+                [ Plain [ Str "a" ] ]
+            , Cell
+                ( "" , [] , [] )
+                AlignDefault
+                (RowSpan 1)
+                (ColSpan 1)
+                [ Plain [ Str "1" ] ]
+            ]
+        ]
+    ]
+    (TableFoot ( "" , [] , [] ) [])
+, Para
+    [ Str "The"
+    , Space
+    , Str "options"
+    , Space
+    , Str "on"
+    , Space
+    , Str "the"
+    , Space
+    , Str "div,"
+    , Space
+    , Str "the"
+    , Space
+    , Str "caption"
+    , Space
+    , Str "before,"
+    , Space
+    , Str "and"
+    , Space
+    , Str "no"
+    , Space
+    , Str "class"
+    , Space
+    , Str "on"
+    , Space
+    , Str "the"
+    , Space
+    , Str "block:"
+    ]
+, Table
+    ( "tbl:b" , [ "c" , "csv" ] , [] )
+    (Caption Nothing [ Plain [ Str "Caption." ] ])
+    [ ( AlignDefault , ColWidthDefault )
+    , ( AlignDefault , ColWidthDefault )
+    ]
+    (TableHead ( "" , [] , [] ) [])
+    [ TableBody
+        ( "" , [] , [] )
+        (RowHeadColumns 0)
+        []
+        [ Row
+            ( "" , [] , [] )
+            [ Cell
+                ( "" , [] , [] )
+                AlignDefault
+                (RowSpan 1)
+                (ColSpan 1)
+                [ Plain [ Str "a" ] ]
+            , Cell
+                ( "" , [] , [] )
+                AlignDefault
+                (RowSpan 1)
+                (ColSpan 1)
+                [ Plain [ Str "b" ] ]
+            ]
+        ]
+    ]
+    (TableFoot ( "" , [] , [] ) [])
+, Para
+    [ Str "On"
+    , Space
+    , Str "both;"
+    , Space
+    , Str "the"
+    , Space
+    , Str "block"
+    , Space
+    , Str "counts:"
+    ]
+, Table
+    ( "tbl:y" , [] , [ ( "k" , "1" ) ] )
+    (Caption
+       Nothing
+       [ Para [ Str "Two" , Space , Str "paragraphs," ]
+       , Para
+           [ Str "in" , Space , Str "the" , Space , Str "caption." ]
+       ])
+    [ ( AlignDefault , ColWidthDefault )
+    , ( AlignDefault , ColWidthDefault )
+    ]
+    (TableHead
+       ( "" , [] , [] )
+       [ Row
+           ( "" , [] , [] )
+           [ Cell
+               ( "" , [] , [] )
+               AlignDefault
+               (RowSpan 1)
+               (ColSpan 1)
+               [ Plain [ Str "a" ] ]
+           , Cell
+               ( "" , [] , [] )
+               AlignDefault
+               (RowSpan 1)
+               (ColSpan 1)
+               [ Plain [ Str "b" ] ]
+           ]
+       ])
+    [ TableBody
+        ( "" , [] , [] )
+        (RowHeadColumns 2)
+        []
+        [ Row
+            ( "" , [] , [] )
+            [ Cell
+                ( "" , [] , [] )
+                AlignDefault
+                (RowSpan 1)
+                (ColSpan 1)
+                [ Plain [ Str "1" ] ]
+            , Cell
+                ( "" , [] , [] )
+                AlignDefault
+                (RowSpan 1)
+                (ColSpan 1)
+                [ Plain [ Str "2" ] ]
+            ]
+        ]
+    ]
+    (TableFoot ( "" , [] , [] ) [])
+]
+%% [csv-table] warning: table 3 (#tbl:x): the div has id="tbl:x" and its data "tbl:y", which counts
+%% [csv-table] warning: table 3 (#tbl:x): the div has header-cols="1" and its data "2", which counts

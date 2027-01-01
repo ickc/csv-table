@@ -1,0 +1,65 @@
+# The docs site's config for para (https://github.com/ickc/parasite), laid out
+# as pandoc-xref's. Built in docs/ by `pixi run docs`. Trusted (`para trust
+# docs`): its filters run, and it reads files above docs/.
+[site]
+title = "csv-table"
+description = "CSV as tables in pandoc documents, with captions, row heads and alignment"
+url = "https://ickc.github.io/csv-table/"
+lang = "en-GB"
+theme = "ink"
+sitemap = true
+open-graph = true
+footer = "<p>© 2027 Kolen Cheung · BSD-3-Clause</p>"
+
+[site.repo]
+url = "https://github.com/ickc/csv-table"
+actions = ["source", "issue"]
+
+# every Markdown file
+[[collections]]
+dir = ""
+exclude = []
+
+# the pages include the repository's README.md, SPEC.md and CHANGELOG.md, above
+# this folder (and this turns on panclude's `include`, for the examples)
+[read]
+include-roots = [".."]
+
+# the filters the examples name in their _metadata.yml; csv-table is the one of
+# this commit, which `pixi run docs` builds
+[filters]
+csv-table = { external = "../target/release/csv-table" }
+"../example-source.lua" = { lua = "example-source.lua" }
+
+[profiles.html]
+email-obfuscation = "javascript"
+file = "{stem}.html"
+
+[media]
+"" = ""
+
+[[nav]]
+href = "index.md"
+text = "Home"
+[[nav]]
+text = "Examples"
+menu = [
+    { href = "examples.md", text = "Overview" },
+    { href = "examples/pandoc.md", text = "Pandoc by itself" },
+    { href = "examples/caption.md", text = "A caption" },
+    { href = "examples/inline.md", text = "Data in the document" },
+    { href = "examples/head.md", text = "The head, alignment and widths" },
+    { href = "examples/delimiter.md", text = "Other delimiters" },
+]
+[[nav]]
+href = "spec.md"
+text = "Specification"
+[[nav]]
+href = "changelog.md"
+text = "Changelog"
+[[nav]]
+href = "https://github.com/ickc/csv-table"
+text = "GitHub"
+icon = "github"
+
+[search]

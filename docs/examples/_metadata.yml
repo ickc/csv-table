@@ -1,0 +1,5 @@
+# Each page here is a document on its own, made with the filter.
+# example-source.lua appends the page's Markdown.
+filters:
+  - csv-table
+  - ../example-source.lua

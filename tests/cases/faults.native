@@ -1,0 +1,166 @@
+[ Para
+    [ Str "Each"
+    , Space
+    , Str "is"
+    , Space
+    , Str "left"
+    , Space
+    , Str "as"
+    , Space
+    , Str "it"
+    , Space
+    , Str "is,"
+    , Space
+    , Str "with"
+    , Space
+    , Str "a"
+    , Space
+    , Str "warning."
+    ]
+, CodeBlock ( "" , [ "csv-table" ] , [] ) ""
+, CodeBlock
+    ( "" , [ "csv-table" ] , [ ( "header-rows" , "x" ) ] ) "a"
+, CodeBlock
+    ( "" , [ "csv-table" ] , [ ( "aligns" , "l l" ) ] ) "a"
+, CodeBlock
+    ( "" , [ "csv-table" ] , [ ( "widths" , "1/2 1/2" ) ] ) "a"
+, CodeBlock ( "" , [ "csv-table" ] , [] ) "a\n\"b\"c"
+, CodeBlock ( "tbl:q" , [ "csv-table" ] , [] ) "a\n\"b"
+, CodeBlock
+    ( "" , [ "csv-table" ] , [ ( "include" , "missing.csv" ) ] )
+    ""
+, Div
+    ( "" , [ "csv-table" ] , [ ( "include" , "missing.csv" ) ] )
+    [ Para [ Str "Caption." ] ]
+, Div
+    ( "" , [ "csv-table" ] , [] )
+    [ Para [ Str "No" , Space , Str "data." ] ]
+, Div
+    ( "" , [ "csv-table" ] , [] )
+    [ CodeBlock ( "" , [] , [] ) "a"
+    , CodeBlock ( "" , [] , [] ) "b"
+    ]
+, Div
+    ( "" , [ "csv-table" ] , [ ( "delimiter" , ";" ) ] )
+    [ Table
+        ( "" , [] , [] )
+        (Caption Nothing [])
+        [ ( AlignDefault , ColWidthDefault )
+        , ( AlignDefault , ColWidthDefault )
+        ]
+        (TableHead
+           ( "" , [] , [] )
+           [ Row
+               ( "" , [] , [] )
+               [ Cell
+                   ( "" , [] , [] )
+                   AlignDefault
+                   (RowSpan 1)
+                   (ColSpan 1)
+                   [ Plain [ Str "a" ] ]
+               , Cell
+                   ( "" , [] , [] )
+                   AlignDefault
+                   (RowSpan 1)
+                   (ColSpan 1)
+                   [ Plain [ Str "b" ] ]
+               ]
+           ])
+        [ TableBody
+            ( "" , [] , [] )
+            (RowHeadColumns 0)
+            []
+            [ Row
+                ( "" , [] , [] )
+                [ Cell
+                    ( "" , [] , [] )
+                    AlignDefault
+                    (RowSpan 1)
+                    (ColSpan 1)
+                    [ Plain [ Str "1" ] ]
+                , Cell
+                    ( "" , [] , [] )
+                    AlignDefault
+                    (RowSpan 1)
+                    (ColSpan 1)
+                    [ Plain [ Str "2" ] ]
+                ]
+            ]
+        ]
+        (TableFoot ( "" , [] , [] ) [])
+    ]
+, Div
+    ( "" , [ "csv-table" ] , [] )
+    [ Table
+        ( "" , [] , [] )
+        (Caption
+           Nothing
+           [ Plain
+               [ Str "A"
+               , Space
+               , Str "caption"
+               , Space
+               , Str "of"
+               , Space
+               , Str "its"
+               , Space
+               , Str "own"
+               ]
+           ])
+        [ ( AlignDefault , ColWidthDefault )
+        , ( AlignDefault , ColWidthDefault )
+        ]
+        (TableHead
+           ( "" , [] , [] )
+           [ Row
+               ( "" , [] , [] )
+               [ Cell
+                   ( "" , [] , [] )
+                   AlignDefault
+                   (RowSpan 1)
+                   (ColSpan 1)
+                   [ Plain [ Str "a" ] ]
+               , Cell
+                   ( "" , [] , [] )
+                   AlignDefault
+                   (RowSpan 1)
+                   (ColSpan 1)
+                   [ Plain [ Str "b" ] ]
+               ]
+           ])
+        [ TableBody
+            ( "" , [] , [] )
+            (RowHeadColumns 0)
+            []
+            [ Row
+                ( "" , [] , [] )
+                [ Cell
+                    ( "" , [] , [] )
+                    AlignDefault
+                    (RowSpan 1)
+                    (ColSpan 1)
+                    [ Plain [ Str "1" ] ]
+                , Cell
+                    ( "" , [] , [] )
+                    AlignDefault
+                    (RowSpan 1)
+                    (ColSpan 1)
+                    [ Plain [ Str "2" ] ]
+                ]
+            ]
+        ]
+        (TableFoot ( "" , [] , [] ) [])
+    ]
+]
+%% [csv-table] warning: table 1: left as it is: there is no data
+%% [csv-table] warning: table 2: left as it is: header-rows="x" is not a whole number from 0
+%% [csv-table] warning: table 3: left as it is: aligns has 2 columns, the table 1
+%% [csv-table] warning: table 4: left as it is: widths has 2 columns, the table 1
+%% [csv-table] warning: table 5: left as it is: line 2 of the data: text after a closing "
+%% [csv-table] warning: table 6 (#tbl:q): left as it is: line 2 of the data: a " that is never closed
+%% [csv-table] warning: table 7: left as it is: missing.csv is not included: a step that does it, as panclude, comes before this filter
+%% [csv-table] warning: table 8: left as it is: missing.csv is not included: a step that does it, as panclude, comes before this filter
+%% [csv-table] warning: table 9: left as it is: the div has no code block and no table
+%% [csv-table] warning: table 10: left as it is: the div has more than one code block or table
+%% [csv-table] warning: table 11: left as it is: delimiter has nothing to do: the data is a table already
+%% [csv-table] warning: table 12: left as it is: its table is not one of CSV: it has a caption of its own

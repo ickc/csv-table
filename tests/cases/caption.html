@@ -1,0 +1,44 @@
+<table id="tbl:chi">
+<caption>The <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>χ</mi><annotation encoding="application/x-tex">\chi</annotation></semantics></math> <em>statistics</em>.</caption>
+<thead>
+<tr>
+<th>name</th>
+<th style="text-align: right;">chi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>a</th>
+<td style="text-align: right;">1</td>
+</tr>
+</tbody>
+</table>
+<p>The options on the div, the caption before, and no class on the block:</p>
+<table id="tbl:b" class="c csv">
+<caption>Caption.</caption>
+<tbody>
+<tr>
+<td>a</td>
+<td>b</td>
+</tr>
+</tbody>
+</table>
+<p>On both; the block counts:</p>
+<table id="tbl:y" data-k="1">
+<caption><p>Two paragraphs,</p>
+<p>in the caption.</p></caption>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>1</th>
+<th>2</th>
+</tr>
+</tbody>
+</table>
+%% [csv-table] warning: table 3 (#tbl:x): the div has id="tbl:x" and its data "tbl:y", which counts
+%% [csv-table] warning: table 3 (#tbl:x): the div has header-cols="1" and its data "2", which counts
