@@ -2,6 +2,7 @@
 //! section 2).
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use panir::{Alignment, Attr, ColWidth, Meta, MetaValue, Options as MetaOptions};
 
@@ -17,110 +18,135 @@ const KEYS: [&str; 5] = [
     "delimiter",
 ];
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Aligns {
     Auto,
-    Given(Vec<Alignment>),
+    Given(Rc<[Alignment]>),
 }
 
-#[derive(Debug, PartialEq)]
+/// (Its lists are shared: a document's defaults are every table's.)
+#[derive(Clone, Debug, PartialEq)]
 pub struct Options {
     /// (None, and a table that is read already keeps its head)
     pub header_rows: Option<usize>,
     pub header_cols: usize,
     pub aligns: Aligns,
-    pub widths: Vec<ColWidth>,
+    pub widths: Rc<[ColWidth]>,
     pub delimiter: Delimiter,
 }
 
-/// The defaults in a document's metadata, and what is wrong with them.
-pub fn defaults(meta: &Meta) -> (BTreeMap<&'static str, String>, Vec<String>) {
-    let mut faults = Vec::new();
-    match meta.get(NAME) {
-        None => return Default::default(),
-        Some(MetaValue::MetaMap(map)) => {
-            for key in map.keys().filter(|k| !KEYS.contains(&&***k)) {
-                faults.push(format!("the metadata's {NAME} has no option {key}"));
+/// The defaults in a document's metadata, read once for all of its tables.
+pub struct Defaults {
+    options: Options,
+    /// What is wrong with an option's value, which only a table that does
+    /// not give its own has to say.
+    wrong: BTreeMap<&'static str, String>,
+    /// What is wrong with the metadata, whatever its tables are.
+    pub faults: Vec<String>,
+}
+
+impl Defaults {
+    pub fn of(meta: &Meta) -> Defaults {
+        let mut defaults = Defaults {
+            options: Options {
+                header_rows: None,
+                header_cols: 0,
+                aligns: Aligns::Auto,
+                widths: Rc::new([]),
+                delimiter: Delimiter::Char(','),
+            },
+            wrong: BTreeMap::new(),
+            faults: Vec::new(),
+        };
+        let faults = &mut defaults.faults;
+        match meta.get(NAME) {
+            None => return defaults,
+            Some(MetaValue::MetaMap(map)) => {
+                for key in map.keys().filter(|k| !KEYS.contains(&&***k)) {
+                    faults.push(format!("the metadata's {NAME} has no option {key}"));
+                }
+            }
+            Some(_) => faults.push(format!("the metadata's {NAME} is not a map of options")),
+        }
+        let given = MetaOptions::of(meta, NAME, None);
+        for key in KEYS.into_iter().filter(|key| given.contains_key(*key)) {
+            match given.text(key) {
+                Some(text) => {
+                    if let Err(fault) = defaults.options.set(key, &text) {
+                        defaults.wrong.insert(key, fault);
+                    }
+                }
+                None => faults.push(format!("the metadata's {NAME} has a {key} that is no text")),
             }
         }
-        Some(_) => faults.push(format!("the metadata's {NAME} is not a map of options")),
+        defaults
     }
-    let given = MetaOptions::of(meta, NAME, None);
-    let mut defaults = BTreeMap::new();
-    for key in KEYS.into_iter().filter(|key| given.contains_key(*key)) {
-        match given.text(key) {
-            Some(text) => _ = defaults.insert(key, text),
-            None => faults.push(format!("the metadata's {NAME} has a {key} that is no text")),
-        }
-    }
-    (defaults, faults)
 }
 
 impl Options {
     /// An element's options, taken out of its attributes. The data is a
     /// table already if `read`.
-    pub fn take(
-        attr: &mut Attr,
-        defaults: &BTreeMap<&'static str, String>,
-        read: bool,
-    ) -> Result<Options, String> {
-        let mut given = defaults.clone();
-        if read {
-            given.remove("delimiter");
-        }
+    pub fn take(attr: &mut Attr, defaults: &Defaults, read: bool) -> Result<Options, String> {
+        let mut options = defaults.options.clone();
         for key in KEYS {
-            if let Some(value) = attr.remove(key) {
-                if read && key == "delimiter" {
+            match attr.remove(key) {
+                Some(_) if read && key == "delimiter" => {
                     return Err("delimiter has nothing to do: the data is a table already".into());
                 }
-                given.insert(key, value.to_string());
+                Some(value) => options.set(key, &value)?,
+                None if read && key == "delimiter" => {}
+                None => {
+                    if let Some(fault) = defaults.wrong.get(key) {
+                        return Err(fault.clone());
+                    }
+                }
             }
         }
-        let value = |key: &str| given.get(key).map(|v| v.trim());
-        let fault = |key: &str, what: &str| {
-            let value = given.get(key).map_or("", |v| v);
-            format!("{key}=\"{value}\" is not {what}")
-        };
-        let count = |key: &str| {
-            let parsed = value(key).map(|v| match v.bytes().all(|b| b.is_ascii_digit()) {
-                true => v.parse().ok(),
-                false => None,
-            });
-            match parsed {
-                Some(None) => Err(fault(key, "a whole number from 0")),
-                Some(number) => Ok(number),
-                None => Ok(None),
-            }
-        };
-        let list = |key: &str| {
-            let text = value(key).unwrap_or_default();
-            text.split([',', ' ']).filter(|item| !item.is_empty())
-        };
+        Ok(options)
+    }
 
-        let aligns = match value("aligns") {
-            None | Some("auto") => Aligns::Auto,
-            Some(_) => Aligns::Given(
-                list("aligns")
-                    .map(alignment)
-                    .collect::<Option<_>>()
-                    .ok_or_else(|| fault("aligns", "auto, or a list of l, r, c and d"))?,
-            ),
+    fn set(&mut self, key: &str, given: &str) -> Result<(), String> {
+        let value = given.trim();
+        let fault = |what: &str| format!("{key}=\"{}\" is not {what}", start_of(given));
+        let count = || {
+            let digits = value.bytes().all(|b| b.is_ascii_digit());
+            let number = digits.then(|| value.parse().ok()).flatten();
+            number.ok_or_else(|| fault("a whole number from 0"))
         };
-        let widths = list("widths").map(width).collect::<Option<_>>();
-        let delimiter = match value("delimiter") {
-            None => Some(Delimiter::Char(',')),
-            Some("tab") => Some(Delimiter::Tab),
-            // (not trimmed: it may be a space)
-            Some(_) => delimiter(&given["delimiter"]),
-        };
-        Ok(Options {
-            header_rows: count("header-rows")?,
-            header_cols: count("header-cols")?.unwrap_or(0),
-            aligns,
-            widths: widths
-                .ok_or_else(|| fault("widths", "a list of parts of the text's width, or *"))?,
-            delimiter: delimiter.ok_or_else(|| fault("delimiter", "one character, or tab"))?,
-        })
+        let list = || value.split([',', ' ']).filter(|item| !item.is_empty());
+        match key {
+            "header-rows" => self.header_rows = Some(count()?),
+            "header-cols" => self.header_cols = count()?,
+            "aligns" if value == "auto" => self.aligns = Aligns::Auto,
+            "aligns" => {
+                let aligns: Option<_> = list().map(alignment).collect();
+                let what = "auto, or a list of l, r, c and d";
+                self.aligns = Aligns::Given(aligns.ok_or_else(|| fault(what))?);
+            }
+            "widths" => {
+                let widths: Option<_> = list().map(width).collect();
+                self.widths =
+                    widths.ok_or_else(|| fault("a list of parts of the text's width, or *"))?;
+            }
+            _ => {
+                let delimiter = match value {
+                    "tab" => Some(Delimiter::Tab),
+                    // (not trimmed: it may be a space)
+                    _ => delimiter(given),
+                };
+                self.delimiter = delimiter.ok_or_else(|| fault("one character, or tab"))?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// As much of a value as a message quotes: a default's may be said of every
+/// table.
+fn start_of(value: &str) -> String {
+    match value.char_indices().nth(40) {
+        Some((end, _)) => format!("{}…", &value[..end]),
+        None => value.into(),
     }
 }
 
@@ -167,7 +193,8 @@ mod tests {
     use super::*;
 
     fn take(attributes: &[(&str, &str)]) -> Result<Options, String> {
-        Options::take(&mut Attr::new("", &[], attributes), &BTreeMap::new(), false)
+        let defaults = Defaults::of(&Meta::new());
+        Options::take(&mut Attr::new("", &[], attributes), &defaults, false)
     }
 
     #[test]
@@ -183,10 +210,10 @@ mod tests {
         assert_eq!(options.header_cols, 0);
         use Alignment::*;
         let aligns = vec![AlignLeft, AlignRight, AlignCenter];
-        assert_eq!(options.aligns, Aligns::Given(aligns));
+        assert_eq!(options.aligns, Aligns::Given(aligns.into()));
         let part = ColWidth::ColWidth;
         let widths = [part(0.25), part(0.25), part(0.5), ColWidth::ColWidthDefault];
-        assert_eq!(options.widths, widths);
+        assert_eq!(*options.widths, widths);
         assert_eq!(options.delimiter, Delimiter::Char(';'));
         let tab = take(&[("delimiter", "tab")]).unwrap();
         assert_eq!((tab.delimiter, tab.aligns), (Delimiter::Tab, Aligns::Auto));
