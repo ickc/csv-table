@@ -21,7 +21,7 @@ import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 FORMATS = {"native": "native", "html": "html"}
-PANCLUDE = "d2956c5b872b594b02aebfea1506da68176da088"
+PANCLUDE = "ba9916b5b05d78adb64f239ae4e838d2cc2b2336"
 
 
 def panclude():

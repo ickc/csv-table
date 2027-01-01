@@ -15,3 +15,10 @@ The *third*.
 
 ::: {include="data/kinds.csv"}
 :::
+
+::: csv-table
+```{.csv-table delimiter=";" include="data/gbk.csv" encoding="GBK"}
+```
+
+Not UTF-8.
+:::

@@ -27,13 +27,12 @@ If a plain table is all you need, stop here.
 
 ## What this adds
 
-The same div, with the class `csv-table`, and what is in it is the caption:
+The same `include`, on a code block with the class `csv-table`:
 
-```markdown
-::: {#tbl:chi .csv-table header-cols=1 include="data.csv"}
-The $\chi$ statistics.
-:::
+````markdown
+```{#tbl:chi .csv-table header-cols=1 include="data.csv"}
 ```
+````
 
 | | pandoc's reader, included | with `csv-table` |
 |---|---|---|
@@ -53,14 +52,8 @@ details, and the rest of what a document can rely on.
 
 ## Usage
 
-The usual form is a code block:
-
-````markdown
-```{#tbl:chi .csv-table header-cols=1 include="data.csv"}
-```
-````
-
-or, with the data in it:
+All of the attributes go on the code block, as above. The data can be in it, in
+place of `include`:
 
 ````markdown
 ```csv-table
@@ -84,8 +77,19 @@ The $\chi$ statistics.
 The attributes can be on the div, on the code block, or some on each. Without
 the filter, the document still shows the data and its caption.
 
-The short form, `include` on the div, is for a comma-separated or `.tsv` file:
-pandoc reads it. In the code block the filter does, with any delimiter.
+A file that is not UTF-8 is panclude's to decode: `include="old.csv"
+encoding="GBK"`.
+
+There is a shorter form, the div that needs no filter with the class on it:
+
+```markdown
+::: {#tbl:chi .csv-table header-cols=1 include="data.csv"}
+The $\chi$ statistics.
+:::
+```
+
+Here pandoc reads the file, so it has to be a comma-separated or `.tsv` one, and
+cells beyond the first row's are dropped. In the code block the filter reads it.
 
 ### Run it
 
@@ -168,6 +172,7 @@ written in CSV. This is only the CSV: a small filter for data.
 | `alignment: LRC` | `aligns="l r c"`; columns of numbers need none |
 | `table-width`, `width` | `widths` |
 | `csv-kwargs: {delimiter: ;}` | `delimiter=";"` |
+| `include-encoding: gbk` | `encoding="GBK"`, by panclude |
 | `markdown: true`, `fancy_table` | a grid table |
 
 ## Development
