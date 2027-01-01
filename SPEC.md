@@ -76,6 +76,13 @@ no row here either.
 more cells than the first is kept whole, the table made as wide, and a
 warning names it: there is often a delimiter without its quotes.
 
+So that a small document can't ask for a large amount of memory, the tables
+of a document are filled with four empty cells at most for each cell written
+so far, and 100 more. In a table that needs more, a short row gets one empty
+cell that spans the rest (two, if the row ends within `header-cols`). It looks
+the same, but some formats, pandoc's Markdown for one, write a table with
+spans in another way.
+
 **A cell** is its text and nothing else: no Markdown, no TeX. A line break in
 it is a line break. Spaces and line breaks around the text, and spaces around
 each of its lines, are left out.
@@ -87,10 +94,6 @@ that cannot be read, no data, two candidates for the data in a div, and an
 `include` attribute that is still there, as no step has included the file.
 Then the element is left exactly as it was, and a warning on standard error
 says which table it is and why. The conversion goes on.
-
-Filling uneven rows is bounded, so that a small document can't ask for a large
-amount of memory: the tables of a document may be filled with four empty cells
-for each cell written so far, and 100 more. A table that needs more is a fault.
 
 ## 5. Beside pandoc's own reader
 
