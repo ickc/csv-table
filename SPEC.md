@@ -88,8 +88,9 @@ that cannot be read, no data, two candidates for the data in a div, and an
 Then the element is left exactly as it was, and a warning on standard error
 says which table it is and why. The conversion goes on.
 
-Filling uneven rows is bounded: where it would add more than a million cells,
-it is a fault.
+Filling uneven rows is bounded, so that a small document can't ask for a large
+amount of memory: the tables of a document may be filled with four empty cells
+for each cell written so far, and 100 more. A table that needs more is a fault.
 
 ## 5. Beside pandoc's own reader
 

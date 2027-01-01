@@ -21,8 +21,11 @@ use panir::{
 pub use csv::Delimiter;
 use options::{Aligns, NAME, Options};
 
-/// How many empty cells uneven rows may be filled with.
-const MOST_FILLED: usize = 1_000_000;
+/// How many empty cells uneven rows may be filled with, in all tables of a
+/// document: so many for each cell that is written, and a few more. So what
+/// a document takes is in proportion to its text, however many tables it has.
+const FILLED_FOR_EACH: usize = 4;
+const FILLED_ANYWAY: usize = 100;
 
 /// The filter: each `csv-table` of the document made a table. What can't be
 /// is left as it was, with a warning on standard error.
@@ -41,6 +44,7 @@ pub fn csv_table_with(doc: &mut Pandoc, warn: &mut dyn FnMut(&str)) -> Result<()
     let mut filter = CsvTables {
         defaults,
         seen: 0,
+        spare: FILLED_ANYWAY,
         warn,
     };
     panir::apply(doc, &mut filter, None)
@@ -50,13 +54,19 @@ pub fn csv_table_with(doc: &mut Pandoc, warn: &mut dyn FnMut(&str)) -> Result<()
 /// with the delimiter `Char(',')` and a TSV file's with `Tab`: the first row is
 /// the head, and nothing is aligned.
 pub fn read_csv(text: &str, delimiter: Delimiter) -> Result<Table, String> {
-    from_rows(csv::read(text, delimiter)?, &mut vec![])
+    from_rows(
+        csv::read(text, delimiter)?,
+        &mut { FILLED_ANYWAY },
+        &mut vec![],
+    )
 }
 
 struct CsvTables<'a> {
     defaults: BTreeMap<&'static str, String>,
     /// How many `csv-table`s there were.
     seen: usize,
+    /// How many empty cells may still be added.
+    spare: usize,
     warn: &'a mut dyn FnMut(&str),
 }
 
@@ -97,7 +107,7 @@ impl Filter for CsvTables<'_> {
 }
 
 impl CsvTables<'_> {
-    fn table(&self, block: &Block, warnings: &mut Vec<String>) -> Result<Table, String> {
+    fn table(&mut self, block: &Block, warnings: &mut Vec<String>) -> Result<Table, String> {
         let (mut attr, data, caption) = match block {
             Block::Div(div) => {
                 let at = data_of(div)?;
@@ -122,9 +132,11 @@ impl CsvTables<'_> {
         let read = matches!(data, Block::Table(_));
         let options = Options::take(&mut attr, &self.defaults, read)?;
         let mut table = match data {
-            Block::CodeBlock(code) => {
-                from_rows(csv::read(&code.text, options.delimiter)?, warnings)?
-            }
+            Block::CodeBlock(code) => from_rows(
+                csv::read(&code.text, options.delimiter)?,
+                &mut self.spare,
+                warnings,
+            )?,
             Block::Table(table) => plain(*table)?,
             _ => unreachable!("the data is one of these two"),
         };
@@ -186,17 +198,24 @@ fn union(div: &Attr, data: &Attr, warnings: &mut Vec<String>) -> Attr {
     both
 }
 
-/// A table of rows of text, its first row the head.
-fn from_rows(rows: Vec<Vec<String>>, warnings: &mut Vec<String>) -> Result<Table, String> {
+/// A table of rows of text, its first row the head. The empty cells it adds
+/// are taken from `spare`.
+fn from_rows(
+    rows: Vec<Vec<String>>,
+    spare: &mut usize,
+    warnings: &mut Vec<String>,
+) -> Result<Table, String> {
     let first = rows.first().ok_or("there is no data")?.len();
     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
     let cells: usize = rows.iter().map(Vec::len).sum();
-    if rows.len().saturating_mul(columns) - cells > MOST_FILLED {
+    *spare = spare.saturating_add(cells.saturating_mul(FILLED_FOR_EACH));
+    let Some(left) = spare.checked_sub(rows.len().saturating_mul(columns) - cells) else {
         return Err(format!(
             "the rows are too uneven: {} rows, and {columns} cells in the longest",
             rows.len()
         ));
-    }
+    };
+    *spare = left;
     let mut longer = (1..).zip(&rows).filter(|(_, row)| row.len() > first);
     if let Some((number, row)) = longer.next() {
         let others = match longer.count() {
@@ -371,5 +390,45 @@ mod tests {
             said[0].starts_with("table 1 (#t): left as it is: "),
             "{said:?}"
         );
+    }
+
+    /// A document of `n` tables, each a row of `columns` cells and `rows` of
+    /// one: how many cells come out, and how many tables are refused.
+    fn uneven(n: usize, columns: usize, rows: usize) -> (usize, usize) {
+        let text = ",".repeat(columns - 1) + &"\na".repeat(rows);
+        let code = panir::CodeBlock {
+            attr: Attr::new("", &[NAME], &[]),
+            text: text.into(),
+        };
+        let mut doc = Pandoc::default();
+        doc.blocks = vec![code.into(); n];
+        let mut refused = 0;
+        csv_table_with(&mut doc, &mut |m| {
+            refused += usize::from(m.contains("too uneven"));
+        })
+        .unwrap();
+        let of = |rows: &[Row]| rows.iter().map(|r| r.cells.len()).sum::<usize>();
+        let cells = doc.blocks.iter().map(|b| match b {
+            Block::Table(t) => of(&t.head.rows) + of(&t.bodies[0].body),
+            _ => 0,
+        });
+        (cells.sum(), refused)
+    }
+
+    #[test]
+    fn many_uneven_tables_are_bounded_together() {
+        // ordinary ones, a title over a table among them, are filled
+        assert_eq!(uneven(1, 50, 5), (300, 0));
+        assert_eq!(uneven(200, 8, 3).1, 0);
+        // (each would be a million cells, of 3 KB)
+        assert_eq!(uneven(50, 1_000, 999), (0, 50));
+        // whatever their shape, in proportion to the cells written
+        for (columns, rows) in [(8, 9), (12, 12), (40, 30), (100, 100)] {
+            let n = 2_000;
+            let written = n * (columns + rows);
+            let (cells, _) = uneven(n, columns, rows);
+            let most = written * (1 + FILLED_FOR_EACH) + FILLED_ANYWAY;
+            assert!(cells <= most, "{columns} by {rows}: {cells} of {most}");
+        }
     }
 }
