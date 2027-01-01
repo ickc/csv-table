@@ -139,10 +139,13 @@ a pandoc table can be.
 
 ## Install
 
-There is no release yet. With [Rust](https://rustup.rs):
+It is a program on its own, which needs nothing but pandoc. Each
+[release](https://github.com/ickc/csv-table/releases) has it for Linux, macOS
+and Windows: put `csv-table` from the archive on your `PATH`. Or, with
+[Rust](https://rustup.rs):
 
 ```sh
-cargo install --git https://github.com/ickc/csv-table
+cargo install --git https://github.com/ickc/csv-table --tag v0.1.0
 ```
 
 and panclude, to include files:
@@ -153,8 +156,8 @@ curl -LO https://raw.githubusercontent.com/ickc/panclude/main/panclude.lua
 
 ### As wasm
 
-`cargo build --release --target wasm32-wasip1` makes the filter a WASI program,
-for a host that runs filters in a sandbox. It asks for nothing but its input.
+The `noarch` archive of a release has the filter as a WASI program, for a host
+that runs filters in a sandbox. It asks for nothing but its input.
 [para](https://github.com/ickc/parasite) runs it from
 `share/pandoc/filters/csv-table.wasm` as `{ wasm = "csv-table" }`.
 
