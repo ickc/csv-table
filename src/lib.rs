@@ -11,14 +11,13 @@ mod csv;
 mod number;
 mod options;
 
-use std::collections::BTreeMap;
-
 use panir::{
     Alignment, Attr, Block, Caption, Cell, ColSpec, Ctx, Div, Filter, FilterError, Inline, Order,
     Pandoc, Row, Table, TableBody, TableHead,
 };
 
 pub use csv::Delimiter;
+pub use options::Defaults;
 use options::{Aligns, NAME, Options};
 
 /// How many empty cells uneven rows may be filled with, in all tables of a
@@ -38,10 +37,33 @@ pub fn csv_table(doc: &mut Pandoc) -> Result<(), FilterError> {
 
 /// [`csv_table`], each warning given to `warn`.
 pub fn csv_table_with(doc: &mut Pandoc, warn: &mut dyn FnMut(&str)) -> Result<(), FilterError> {
-    let (defaults, faults) = options::defaults(&doc.meta);
-    for fault in faults {
-        warn(&fault);
+    let defaults = Defaults::of(&doc.meta);
+    for fault in &defaults.faults {
+        warn(fault);
     }
+    apply(doc, &defaults, warn)
+}
+
+/// [`csv_table_with`] for some of a document's blocks, its defaults read
+/// before: for a program that writes a document block by block. What is wrong
+/// with the metadata itself is in `defaults.faults`, and not said here.
+pub fn csv_tables_in(
+    blocks: &mut Vec<Block>,
+    defaults: &Defaults,
+    warn: &mut dyn FnMut(&str),
+) -> Result<(), FilterError> {
+    let mut doc = Pandoc::default();
+    doc.blocks = std::mem::take(blocks);
+    let done = apply(&mut doc, defaults, warn);
+    *blocks = doc.blocks;
+    done
+}
+
+fn apply(
+    doc: &mut Pandoc,
+    defaults: &Defaults,
+    warn: &mut dyn FnMut(&str),
+) -> Result<(), FilterError> {
     let mut filter = CsvTables {
         defaults,
         seen: 0,
@@ -63,7 +85,7 @@ pub fn read_csv(text: &str, delimiter: Delimiter) -> Result<Table, String> {
 }
 
 struct CsvTables<'a> {
-    defaults: BTreeMap<&'static str, String>,
+    defaults: &'a Defaults,
     /// How many `csv-table`s there were.
     seen: usize,
     /// How many empty cells may still be added.
@@ -131,7 +153,7 @@ impl CsvTables<'_> {
         }
         attr.classes.retain(|class| &**class != NAME);
         let read = matches!(data, Block::Table(_));
-        let options = Options::take(&mut attr, &self.defaults, read)?;
+        let options = Options::take(&mut attr, self.defaults, read)?;
         let mut table = match data {
             Block::CodeBlock(code) => from_rows(
                 csv::read(&code.text, options.delimiter)?,
@@ -343,15 +365,15 @@ fn shape(table: &mut Table, options: Options) -> Result<(), String> {
             for (spec, alignment) in table
                 .col_specs
                 .iter_mut()
-                .zip(aligns.into_iter().chain(rest))
+                .zip(aligns.iter().cloned().chain(rest))
             {
                 spec.alignment = alignment;
             }
         }
     }
     fits("widths", options.widths.len(), columns)?;
-    for (spec, width) in table.col_specs.iter_mut().zip(options.widths) {
-        spec.width = width;
+    for (spec, width) in table.col_specs.iter_mut().zip(&*options.widths) {
+        spec.width = width.clone();
     }
     table.bodies.push(body);
     Ok(())
@@ -484,6 +506,34 @@ mod tests {
             let row = &t.bodies[0].body[0];
             let spans: Vec<_> = row.cells.iter().map(|c| c.col_span).collect();
             assert_eq!(spans, [1, 2, 997]);
+        }
+    }
+
+    #[test]
+    fn long_defaults_are_read_once() {
+        let of = |key: &str, value: String| {
+            let map = [(key.into(), panir::MetaValue::MetaString(value.into()))];
+            let mut doc = Pandoc::default();
+            doc.meta
+                .insert(NAME.into(), panir::MetaValue::MetaMap(map.into()));
+            let code = panir::CodeBlock {
+                attr: Attr::new("", &[NAME], &[]),
+                text: "a,b".into(),
+            };
+            doc.blocks = vec![code.into(); 2_000];
+            let mut said = 0;
+            let began = std::time::Instant::now();
+            csv_table_with(&mut doc, &mut |m| said += m.len()).unwrap();
+            (said, began.elapsed().as_secs())
+        };
+        // (read for each table, the widths would take minutes here)
+        for (key, value) in [
+            ("aligns", "q".repeat(1_000_000)),
+            ("widths", "1 ".repeat(1_000_000)),
+        ] {
+            let (said, seconds) = of(key, value);
+            assert!((1..400_000).contains(&said), "{key}: {said}");
+            assert!(seconds < 30, "{key}: {seconds} s");
         }
     }
 }
